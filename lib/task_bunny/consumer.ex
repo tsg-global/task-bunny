@@ -36,15 +36,36 @@ defmodule TaskBunny.Consumer do
   end
 
   @doc """
+  Closes the channel, which may already be dead.
+  """
+  @spec close(AMQP.Channel.t()) :: :ok
+  def close(channel) do
+    AMQP.Channel.close(channel)
+    :ok
+  catch
+    :exit, _reason -> :ok
+  end
+
+  @doc """
   Acknowledges to the message.
+
+  Does nothing when the channel is dead: RabbitMQ queues the message again and the
+  worker, which monitors the channel, replaces it.
   """
   @spec ack(AMQP.Channel.t(), map, boolean) :: :ok
-  def ack(channel, meta, succeeded)
+  def ack(channel, %{delivery_tag: tag}, succeeded) do
+    if succeeded do
+      AMQP.Basic.ack(channel, tag)
+    else
+      # You have to set false to requeue option to be dead lettered
+      AMQP.Basic.nack(channel, tag, requeue: false)
+    end
+  catch
+    :exit, reason ->
+      Logger.warning(
+        "TaskBunny.Consumer: could not acknowledge, the channel is dead: #{inspect(reason)}"
+      )
 
-  def ack(channel, %{delivery_tag: tag}, true), do: AMQP.Basic.ack(channel, tag)
-
-  def ack(channel, %{delivery_tag: tag}, false) do
-    # You have to set false to requeue option to be dead lettered
-    AMQP.Basic.nack(channel, tag, requeue: false)
+      :ok
   end
 end

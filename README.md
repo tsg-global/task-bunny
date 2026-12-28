@@ -336,6 +336,22 @@ TaskBunny can mark a job as rejected without retrying when `perform` returns `:r
 
 In this case any `max_retry` config is ignored.
 
+#### Handling rejected jobs
+
+Nothing consumes the `.rejected` queue by default. To act on rejected jobs, define
+`reject/1` in the job and start a worker in the `:rejected` mode in your own supervision
+tree, after everything `reject/1` needs:
+
+```elixir
+children = [
+  MyApp.Repo,
+  {TaskBunny.Worker, queue: "task_bunny.normal", mode: :rejected, concurrency: 1}
+]
+```
+
+`reject/1` gets one attempt. A failure is reported to the failure backends, with the
+`.rejected` queue as `queue`, and the message is removed.
+
 #### Timeout
 
 By default, jobs timeout after 2 minutes.
@@ -422,6 +438,10 @@ See the [API documentation](https://hexdocs.pm/task_bunny/TaskBunny.Connection.h
 
 TaskBunny automatically tries reconnecting to RabbitMQ if the connection is gone.
 All workers will restart automatically once the new connection is established.
+Workers also recover on their own when only their channel dies or RabbitMQ cancels
+their consumer, and so do workers started in your own supervision tree.
+
+A job that is running when its channel is lost is delivered again, so it can run twice.
 
 TaskBunny aims to provide zero hassle and recover automatically regardless how
 long the host takes to come back and accessible.
