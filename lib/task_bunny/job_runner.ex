@@ -29,9 +29,11 @@ defmodule TaskBunny.JobRunner do
 
   The job is run in a seperate process, which is killed after the job.timeout if the job has not finished yet.
   A :error message is send to the :job_finished of the caller if the job times out.
+
+  `callback` is the job function to call, `:perform` or `:reject`.
   """
-  @spec invoke(atom, any, {any, any}) :: {:ok | :error, any}
-  def invoke(job, payload, message) do
+  @spec invoke(atom, any, any, atom) :: {:ok | :error, any}
+  def invoke(job, payload, message, callback \\ :perform) do
     caller = self()
 
     timeout_error = {:error, JobError.handle_timeout(job, payload)}
@@ -45,7 +47,7 @@ defmodule TaskBunny.JobRunner do
 
     pid =
       spawn(fn ->
-        send(caller, {:job_finished, run_job(job, payload), message})
+        send(caller, {:job_finished, run_job(job, payload, callback), message})
         Process.cancel_timer(timer)
       end)
 
@@ -54,9 +56,9 @@ defmodule TaskBunny.JobRunner do
 
   # Performs a job with the given payload.
   # Any raises or throws in the perform are caught and turned into an :error tuple.
-  @spec run_job(atom, any) :: :ok | {:ok, any} | {:error, any}
-  defp run_job(job, payload) do
-    case job.perform(payload) do
+  @spec run_job(atom, any, atom) :: :ok | {:ok, any} | {:error, any}
+  defp run_job(job, payload, callback) do
+    case apply(job, callback, [payload]) do
       :ok -> :ok
       {:ok, something} -> {:ok, something}
       error -> {:error, JobError.handle_return_value(job, payload, error)}

@@ -114,6 +114,17 @@ defmodule TaskBunny.Job do
   """
   @callback retry_interval(integer) :: integer
 
+  @doc """
+  Optional callback for a job that was rejected, i.e. failed more than `max_retry` times
+  or returned `:reject`.
+
+  It's invoked only by a worker in the `:rejected` mode, see `TaskBunny.Worker`.
+  It gets one attempt: a failure is reported but not retried.
+  """
+  @callback reject(any) :: :ok | {:ok, any} | {:error, term}
+
+  @optional_callbacks reject: 1
+
   require Logger
   alias TaskBunny.{Config, Queue, Job, Message, Publisher}
 

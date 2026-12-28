@@ -151,6 +151,10 @@ defmodule TaskBunny.Connection do
     end
   end
 
+  @doc false
+  @spec whereis(atom) :: pid | nil
+  def whereis(host), do: Process.whereis(pname(host))
+
   @doc """
   Initialises GenServer. Send a request to establish a connection.
   """

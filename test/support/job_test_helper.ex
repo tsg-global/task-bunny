@@ -1,6 +1,7 @@
 defmodule TaskBunny.JobTestHelper do
   defmodule Tracer do
     def performed(_), do: nil
+    def rejected(_), do: nil
   end
 
   defmodule RetryInterval do
@@ -20,6 +21,14 @@ defmodule TaskBunny.JobTestHelper do
         payload["fail"] -> :error
         true -> :ok
       end
+    end
+
+    def reject(payload) do
+      Tracer.rejected(payload)
+
+      if payload["raise_on_reject"], do: raise("reject failed")
+
+      :ok
     end
 
     def retry_interval(_), do: RetryInterval.interval()
@@ -58,6 +67,7 @@ defmodule TaskBunny.JobTestHelper do
   def setup do
     :meck.new(Tracer)
     :meck.expect(Tracer, :performed, fn _ -> nil end)
+    :meck.expect(Tracer, :rejected, fn _ -> nil end)
   end
 
   def teardown do
